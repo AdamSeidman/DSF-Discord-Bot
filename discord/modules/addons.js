@@ -199,6 +199,22 @@ function handlePopulationRequest(msg) {
         } is ${randomCity.population}. You do the math.`)
 }
 
+function handleWhatsNew(msg) {
+    let text = cleanUpSpaces(msg.content).split(' ')
+    if (!/\bwhat['’‘ʼ`´]?s?\b/i.test(text.shift()?.toLowerCase())) return
+    if (text[0] === 'is') {
+        text.shift()
+    }
+    text = text.join(' ')
+    if (text.toLowerCase().includes('time')) return
+    if (text.endsWith('?')) {
+        text = text.slice(0, -1)
+    }
+    if (text.trim().length >= 1) {
+        return msg.reply(`Not much, what's ${text} with you?`)
+    }
+}
+
 function handleSoundEffect(msg) {
     if (msg.member === null || !effectsGuilds.hasGuild(msg.guild.id)) return
     const message = removeSpaces(stripPunctuation(msg.content.toLowerCase()))
@@ -217,6 +233,7 @@ module.exports = {
         handleTimeRequest,
         handlePopulationRequest,
         handleSoundEffect,
-        handleSalutable
+        handleSalutable,
+        handleWhatsNew
     ]
 }
