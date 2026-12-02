@@ -4,6 +4,7 @@ const logger = require("@adamseidman/logger")
 const commands = require("./modules/commands")
 const { handleDM } = require("./modules/directMessages")
 const { messageHandlers } = require("./modules/messages")
+const { handleMenuCommand } = require("./modules/contextMenu")
 const { Client, Events, GatewayIntentBits, Partials,
     DefaultWebSocketManagerOptions } = require("discord.js")
 
@@ -56,6 +57,9 @@ client.on(Events.MessageCreate, (msg) => {
 client.on(Events.InteractionCreate, (interaction) => {
     if (interaction.isChatInputCommand()) {
         commands.handleSlashCommand(interaction)
+            .catch(logger.error)
+    } else if (interaction.isContextMenuCommand()) {
+        handleMenuCommand(interaction)
             .catch(logger.error)
     }
 })

@@ -1,6 +1,6 @@
 const { copyObject } = require("logic-kit")
 const Imgflip = require("../../apis/imgflip")
-const { MessageFlags } = require("discord.js")
+const { MessageFlags, ContextMenuCommandBuilder, ApplicationCommandType } = require("discord.js")
 const { getMessageByUrl } = require("../modules/helpers")
 
 const DEFAULT_TEMPLATE = 'Spongebob'
@@ -67,71 +67,91 @@ const templateMap = {
 }
 Object.freeze(templateMap)
 
+async function response(msg, params) {
+    if (params.isDM) {
+        return msg.reply('This function isn\'t available in DMs... for obvious reasons...')
+    } else if (!params.injected) {
+        await msg.deferReply({ flags: MessageFlags.Ephemeral })
+    }
+    let url = null
+    let error = null
+    if (params.injected) {
+        if (params.params.length < 1) {
+            error = 'You must provide a valid message URL.'
+        }
+        url = params.params[0]
+    } else {
+        url = msg.options.getString('message')
+    }
+    let attachment = null
+    let originalMessage = null
+    if (typeof error !== 'string') {
+        if (typeof url !== 'string') {
+            error = 'You must provide a valid argument for this command.'
+        } else {
+            if (!url.includes('/')) {
+                url = `${msg.channel.id}/${url}`
+            }
+            originalMessage = await getMessageByUrl(url, msg.guild?.id)
+            if (typeof originalMessage?.cleanContent !== 'string') {
+                error = 'Could not find specified message by URL or ID.'
+            } else if (originalMessage.cleanContent.trim().length < 3) {
+                error = 'The message is not long enough to mock.'
+            } else {
+                const template = copyObject((!params.injected && templateMap[msg.options.getString('meme')])
+                    || templateMap[DEFAULT_TEMPLATE])
+                if (originalMessage.author?.id == global.bot.id) {
+                    if (!params.injected) {
+                        await msg.followUp('No.')
+                        msg.reply = (x) => msg.channel.send(x)
+                        msg.author = { username: msg.member?.user?.username }
+                        params.injected = true
+                    }
+                    originalMessage = msg
+                    template.id = templateMap[DEFAULT_TEMPLATE].id
+                    template.caption1 = () => 'I Tried To Get The Bot To Mock Itself'
+                    template.caption2 = (msg) => templateMap[DEFAULT_TEMPLATE].caption2(msg)
+                }
+                attachment = await Imgflip.getMeme(template.caption1(originalMessage),
+                    () => template.caption2(originalMessage), template.id)
+            }
+        }
+    }
+    if (!attachment && typeof error !== 'string') {
+        error = 'Could not generate mocking meme.'
+    }
+    if (typeof error === 'string') {
+        if (params.injected) {
+            return msg.reply(error)
+        } else {
+            return msg.followUp({ content: error })
+        }
+    } else if (!params.injected) {
+        await msg.followUp({ content: 'Sending...' })
+    }
+    return originalMessage.reply({ files: [{ attachment }] })
+}
+
 if (Imgflip.isEnabled()) {
     module.exports = {
-        response: async (msg, params) => {
-            if (params.isDM) {
-                return msg.reply('This function isn\'t available in DMs... for obvious reasons...')
-            } else if (!params.injected) {
-                await msg.deferReply({ flags: MessageFlags.Ephemeral })
-            }
-            let url = null
-            let error = null
-            if (params.injected) {
-                if (params.params.length < 1) {
-                    error = 'You must provide a valid message URL.'
-                }
-                url = params.params[0]
-            } else {
-                url = msg.options.getString('message')
-            }
-            let attachment = null
-            let originalMessage = null
-            if (typeof error !== 'string') {
-                if (typeof url !== 'string') {
-                    error = 'You must provide a valid argument for this command.'
-                } else {
-                    if (!url.includes('/')) {
-                        url = `${msg.channel.id}/${url}`
+        response,
+        contextMenu: () => {
+            const name = 'Mock Message'
+            const command = new ContextMenuCommandBuilder()
+                .setName(name)
+                .setType(ApplicationCommandType.Message)
+            return {
+                command,
+                name,
+                action: (interaction) => {
+                    const params = {
+                        injected: true,
+                        contextMenu: true,
+                        params: [interaction.targetMessage.id]
                     }
-                    originalMessage = await getMessageByUrl(url, msg.guild?.id)
-                    if (typeof originalMessage?.cleanContent !== 'string') {
-                        error = 'Could not find specified message by URL or ID.'
-                    } else if (originalMessage.cleanContent.trim().length < 3) {
-                        error = 'The message is not long enough to mock.'
-                    } else {
-                        const template = copyObject((!params.injected && templateMap[msg.options.getString('meme')])
-                            || templateMap[DEFAULT_TEMPLATE])
-                        if (originalMessage.author?.id == global.bot.id) {
-                            if (!params.injected) {
-                                await msg.followUp('No.')
-                                msg.reply = (x) => msg.channel.send(x)
-                                msg.author = { username: msg.member?.user?.username }
-                                params.injected = true
-                            }
-                            originalMessage = msg
-                            template.id = templateMap[DEFAULT_TEMPLATE].id
-                            template.caption1 = () => 'I Tried To Get The Bot To Mock Itself'
-                            template.caption2 = (msg) => templateMap[DEFAULT_TEMPLATE].caption2(msg)
-                        }
-                        attachment = await Imgflip.getMeme(template.caption1(originalMessage),
-                            () => template.caption2(originalMessage), template.id)
-                    }
+                    return response(interaction, params)
                 }
             }
-            if (!attachment && typeof error !== 'string') {
-                error = 'Could not generate mocking meme.'
-            }
-            if (typeof error === 'string') {
-                if (params.injected) {
-                    return msg.reply(error)
-                } else {
-                    return msg.followUp({ content: error })
-                }
-            } else if (!params.injected) {
-                await msg.followUp({ content: 'Sending...' })
-            }
-            return originalMessage.reply({ files: [{ attachment }] })
         },
         argModifier: (builder) => {
             builder.addStringOption((option) => 
