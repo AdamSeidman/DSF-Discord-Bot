@@ -101,11 +101,12 @@ async function response(msg, params) {
                 const template = copyObject((!params.injected && templateMap[msg.options.getString('meme')])
                     || templateMap[DEFAULT_TEMPLATE])
                 if (originalMessage.author?.id == global.bot.id) {
-                    if (!params.injected) {
+                    if (params.contextMenu || !params.injected) {
                         await msg.followUp('No.')
                         msg.reply = (x) => msg.channel.send(x)
                         msg.author = { username: msg.member?.user?.username }
                         params.injected = true
+                        params.contextMenu = false
                     }
                     originalMessage = msg
                     template.id = templateMap[DEFAULT_TEMPLATE].id
