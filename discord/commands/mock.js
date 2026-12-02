@@ -70,7 +70,7 @@ Object.freeze(templateMap)
 async function response(msg, params) {
     if (params.isDM) {
         return msg.reply('This function isn\'t available in DMs... for obvious reasons...')
-    } else if (!params.injected) {
+    } else if (params.contextMenu || !params.injected) {
         await msg.deferReply({ flags: MessageFlags.Ephemeral })
     }
     let url = null
@@ -121,12 +121,12 @@ async function response(msg, params) {
         error = 'Could not generate mocking meme.'
     }
     if (typeof error === 'string') {
-        if (params.injected) {
+        if (params.injected && !params.contextMenu) {
             return msg.reply(error)
         } else {
             return msg.followUp({ content: error })
         }
-    } else if (!params.injected) {
+    } else if (params.contextMenu || !params.injected) {
         await msg.followUp({ content: 'Sending...' })
     }
     return originalMessage.reply({ files: [{ attachment }] })
