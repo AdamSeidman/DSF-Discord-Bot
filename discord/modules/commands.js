@@ -2,6 +2,7 @@ const fs = require("fs")
 const path = require("path")
 const Discord = require("discord.js")
 const logger = require("@adamseidman/logger")
+const { getMenuActions } = require("./contextMenu")
 
 let testingGuild = {}
 
@@ -11,7 +12,7 @@ async function registerSlashCommands(client) {
         return
     }
 
-    const commands = []
+    const commands = getMenuActions() ?? []
     const testerCommands = []
     const helpMessages = {}
     client.commands = new Discord.Collection()
