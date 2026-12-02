@@ -78,7 +78,7 @@ module.exports = {
                 const params = {
                     injected: true,
                     contextMenu: true,
-                    user: { username: '', displayAvatarURL: () => {} },
+                    user: { username: '.', displayAvatarURL: () => {} },
                     params: [Discord.userMention(interaction.targetUser?.id)]
                 }
                 return response(interaction, params)
